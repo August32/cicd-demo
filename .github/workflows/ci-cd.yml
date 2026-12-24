@@ -1,0 +1,46 @@
+name: Python CI-CD Demo
+
+# 触发条件：每次推送代码到 main 分支时自动运行（也支持手动触发）
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+jobs:
+  # 第一阶段 CI：持续集成（自动拉取代码并运行单元测试）
+  ci-test:
+    name: CI - 自动测试
+    runs-on: self-hosted          # 关键：指定在“本机 Runner”上运行
+    defaults:
+      run:
+        shell: powershell
+    env:
+      PYTHONUTF8: "1"             # 防止 Windows 输出中文乱码
+    steps:
+      - name: 1. 拉取代码
+        uses: actions/checkout@v4
+
+      - name: 2. 运行单元测试
+        run: python -m pytest -v
+
+  # 第二阶段 CD：持续部署（测试通过后，自动部署并运行到本机桌面目录）
+  cd-deploy:
+    name: CD - 部署到本机
+    needs: ci-test                # 关键：只有 ci-test 通过，才执行部署
+    runs-on: self-hosted
+    defaults:
+      run:
+        shell: powershell
+    env:
+      PYTHONUTF8: "1"
+      DEPLOY_DIR: C:\Users\Windows\Desktop\CICDhomework-deploy
+    steps:
+      - name: 1. 拉取代码
+        uses: actions/checkout@v4
+
+      - name: 2. 部署到本机目录并运行
+        run: |
+          New-Item -ItemType Directory -Force -Path $env:DEPLOY_DIR | Out-Null
+          Copy-Item -Force -Path .\app.py -Destination "$env:DEPLOY_DIR\app.py"
+          Set-Location $env:DEPLOY_DIR
+          python app.py
